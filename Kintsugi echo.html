@@ -1,0 +1,2066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kintsugi Echo — Bounce Back!</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0d17;
+      --panel: rgba(14, 17, 30, 0.9);
+      --border: rgba(245, 200, 110, 0.28);
+      --gold: #f5c86e;
+      --gold-bright: #fff0b8;
+      --teal: #45e6c8;
+      --rose: #ff5e9c;
+      --text: #f7f2e8;
+      --muted: #a9b2c8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    #shell {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #181c30 0%, #0b0d17 75%);
+    }
+
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* HUD */
+    #hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(11, 14, 26, 0.78);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .pill-gold {
+      color: var(--gold-bright);
+      border-color: rgba(245, 200, 110, 0.45);
+    }
+
+    .bar-wrap {
+      width: 78px;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f5c86e, #45e6c8);
+      transition: width 0.25s ease;
+    }
+
+    .hud-btn {
+      cursor: pointer;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: rgba(11, 14, 26, 0.82);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      backdrop-filter: blur(8px);
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      border-color: var(--gold);
+      background: rgba(28, 34, 58, 0.92);
+      transform: translateY(-1px);
+    }
+
+    .hud-btn-accent {
+      border-color: rgba(69, 230, 200, 0.55);
+      color: #c8fff4;
+    }
+
+    #bottom-bar {
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 12;
+      pointer-events: auto;
+    }
+
+    .parry-btn {
+      cursor: pointer;
+      padding: 10px 20px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(69, 230, 200, 0.7);
+      background: rgba(16, 42, 46, 0.82);
+      color: #c8fff4;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .parry-btn:hover {
+      background: rgba(30, 74, 78, 0.92);
+    }
+
+    .parry-btn:active {
+      transform: scale(0.95);
+    }
+
+    #toast {
+      position: absolute;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(14, 18, 32, 0.88);
+      border: 1px solid rgba(245, 200, 110, 0.35);
+      color: var(--gold-bright);
+      font-size: 12.5px;
+      font-weight: 500;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 12;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    #toast.show {
+      opacity: 1;
+    }
+
+    /* Overlays */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at 50% 35%, rgba(24, 28, 52, 0.65), rgba(7, 9, 16, 0.92));
+      backdrop-filter: blur(8px);
+      z-index: 30;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 740px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid rgba(245, 200, 110, 0.32);
+      border-radius: 22px;
+      padding: 26px 28px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.8px;
+      color: var(--teal);
+      margin-bottom: 6px;
+    }
+
+    h1.logo {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: clamp(28px, 4.8vw, 44px);
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      background: linear-gradient(180deg, #fff6d4 0%, #f5c86e 60%, #c98a38 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .lead {
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+
+    .chamber-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .chamber-btn {
+      text-align: left;
+      cursor: pointer;
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(245, 200, 110, 0.18);
+      color: var(--text);
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .chamber-btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--gold);
+      background: rgba(245, 200, 110, 0.08);
+    }
+
+    .chamber-btn.active {
+      border-color: var(--gold-bright);
+      background: rgba(245, 200, 110, 0.13);
+      box-shadow: 0 0 0 1px rgba(255, 240, 184, 0.35);
+    }
+
+    .chamber-num {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+
+    .chamber-title {
+      font-family: 'Cinzel', serif;
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .chamber-desc {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.35;
+      margin-bottom: 6px;
+    }
+
+    .chamber-meta {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--teal);
+    }
+
+    .howto-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .howto-item {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(245, 200, 110, 0.18);
+    }
+
+    .howto-key {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      margin-bottom: 3px;
+    }
+
+    .howto-desc {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .chamber-tip-box {
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(69, 230, 200, 0.09);
+      border: 1px solid rgba(69, 230, 200, 0.3);
+      font-size: 13px;
+      color: #d6fff7;
+      line-height: 1.45;
+      margin-bottom: 18px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn-gold {
+      cursor: pointer;
+      padding: 12px 24px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #ffe299, #d9953b);
+      color: #151018;
+      font-weight: 700;
+      font-size: 14.5px;
+      box-shadow: 0 8px 24px rgba(217, 149, 59, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-gold:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.06);
+    }
+
+    .btn-ghost {
+      cursor: pointer;
+      padding: 11px 18px;
+      border-radius: 12px;
+      border: 1px solid rgba(245, 200, 110, 0.32);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: var(--gold);
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .stat {
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(245, 200, 110, 0.2);
+      text-align: center;
+    }
+
+    .stat-k {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-v {
+      font-family: 'Cinzel', serif;
+      font-size: 21px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+
+    @media (max-width: 600px) {
+      .card { padding: 18px; }
+      .stats-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="shell">
+    <canvas id="canvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+      <div class="hud-row">
+        <div class="pill pill-gold" id="hud-chamber">Room 1 · First Bounce</div>
+        <div class="pill">
+          <span>Fixed</span>
+          <div class="bar-wrap"><div class="bar-fill" id="hud-restore-bar"></div></div>
+          <span id="hud-restore-pct">0%</span>
+        </div>
+        <div class="pill" id="hud-shots">Shots: 0</div>
+        <div class="pill" id="hud-score">Score: 0</div>
+        <div class="pill" id="hud-hp">HP: ●●●</div>
+      </div>
+      <div class="hud-row">
+        <button class="hud-btn" id="btn-sound" type="button">Audio: On</button>
+        <button class="hud-btn" id="btn-reset" type="button" title="Reset Room (R)">Reset</button>
+        <button class="hud-btn" id="btn-menu" type="button">Rooms</button>
+        <button class="hud-btn hud-btn-accent" id="btn-howto" type="button" title="Show How to Play">? How to Play</button>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <div id="bottom-bar">
+      <button class="parry-btn" id="btn-parry" type="button">✦ BOUNCE BACK (SPACE / RIGHT-CLICK)</button>
+    </div>
+
+    <!-- Step 1: Story & Room Select -->
+    <div class="overlay" id="overlay-title">
+      <div class="card">
+        <div class="eyebrow">Theme: Bounce Back!</div>
+        <h1 class="logo">KINTSUGI ECHO</h1>
+        <p class="lead">
+          The Celestial Conservatory has shattered into dark obsidian. Fire harmonic light-pulses that gain power with every ricochet—and <strong>catch your own returning echoes</strong> with a timed <strong>Bounce Back</strong> pulse to supercharge beams, deflect Blight shards, and mend the broken chamber in molten gold.
+        </p>
+
+        <div class="chamber-grid" id="chamber-grid"></div>
+
+        <div class="actions">
+          <button class="btn-gold" id="btn-enter" type="button">Next: How to Play</button>
+          <button class="btn-ghost" id="btn-endless" type="button">Endless Mode</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2: How to Play (shown right before the game starts & via top-right button) -->
+    <div class="overlay hidden" id="overlay-howto">
+      <div class="card" style="max-width: 600px;">
+        <div class="eyebrow" id="howto-eyebrow">Before You Start</div>
+        <h1 class="logo" style="font-size: 30px;" id="howto-title">How to Play</h1>
+
+        <div class="chamber-tip-box" id="howto-tip">
+          Click to shoot! Every bounce levels up your shot — bounce once to hit the teal (II) crystal.
+        </div>
+
+        <div class="howto-list">
+          <div class="howto-item">
+            <div class="howto-key">Aim &amp; Left-Click</div>
+            <div class="howto-desc">Shoot a light pulse. Each wall or mirror bounce levels it up (I → II → III → IV).</div>
+          </div>
+          <div class="howto-item">
+            <div class="howto-key">Space or Right-Click</div>
+            <div class="howto-desc"><strong>Bounce Back!</strong> Catch your own returning shots to boost them, or reflect purple Blight shards back.</div>
+          </div>
+          <div class="howto-item">
+            <div class="howto-key">Drag Brass Mirrors</div>
+            <div class="howto-desc">Click and drag any glowing gold mirror to rotate it and line up trick shots.</div>
+          </div>
+          <div class="howto-item">
+            <div class="howto-key">WASD / Arrow Keys &amp; R</div>
+            <div class="howto-desc">Move your vessel around to dodge shards or catch shots. Press <strong>R</strong> anytime to reset.</div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn-gold" id="btn-start-play" type="button">Start Room</button>
+          <button class="btn-ghost" id="btn-howto-back" type="button">Back to Rooms</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chamber Restored Overlay -->
+    <div class="overlay hidden" id="overlay-win">
+      <div class="card" style="max-width: 500px;">
+        <div class="eyebrow" id="win-rank">GOLD CLEAR</div>
+        <h1 class="logo" style="font-size: 32px;" id="win-title">Room Fixed!</h1>
+        <p class="lead" id="win-desc">Nice! The cracks sealed up in gold and the room is back to life.</p>
+        <div class="stats-row">
+          <div class="stat">
+            <div class="stat-k">Score</div>
+            <div class="stat-v" id="win-score">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-k">Max Tier</div>
+            <div class="stat-v" id="win-tier">I</div>
+          </div>
+          <div class="stat">
+            <div class="stat-k">Parries</div>
+            <div class="stat-v" id="win-parries">0</div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn-gold" id="btn-next" type="button">Next Room</button>
+          <button class="btn-ghost" id="btn-replay" type="button">Replay</button>
+          <button class="btn-ghost" id="btn-win-menu" type="button">Rooms</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shattered (Game Over) Overlay -->
+    <div class="overlay hidden" id="overlay-fail">
+      <div class="card" style="max-width: 460px;">
+        <div class="eyebrow" style="color: var(--rose);">Cracked!</div>
+        <h1 class="logo" style="font-size: 32px;">Bounce Back!</h1>
+        <p class="lead" id="fail-desc">Hit Space or Right-Click right when purple shards enter your teal ring to send them flying back.</p>
+        <div class="actions">
+          <button class="btn-gold" id="btn-fail-retry" type="button">Try Again</button>
+          <button class="btn-ghost" id="btn-fail-menu" type="button">Rooms</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. HARMONIC WEB AUDIO SYNTHESIZER (Reverb + Pentatonic Chords)
+      // ============================================================
+      class HarmonicAudio {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+        }
+
+        ensure() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const C = window.AudioContext || window.webkitAudioContext;
+            if (!C) return null;
+            this.ctx = new C();
+          }
+          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          return this.ctx;
+        }
+
+        pluck(freq, vol = 0.14, dur = 0.45, type = 'triangle') {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc2.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          osc2.frequency.setValueAtTime(freq * 2, now);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0006, now + dur);
+
+          osc.connect(gain);
+          osc2.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc2.start(now);
+          osc.stop(now + dur + 0.03);
+          osc2.stop(now + dur + 0.03);
+        }
+
+        fire() {
+          this.pluck(329.63, 0.11, 0.24, 'triangle');
+        }
+
+        bounce(tier) {
+          const idx = Math.min(this.scale.length - 1, Math.max(0, tier + 1));
+          this.pluck(this.scale[idx], 0.12, 0.38, 'triangle');
+        }
+
+        parry(chain) {
+          const idx = Math.min(this.scale.length - 3, Math.max(0, chain + 1));
+          this.pluck(this.scale[idx], 0.15, 0.55, 'sine');
+          setTimeout(() => this.pluck(this.scale[idx + 2], 0.13, 0.6, 'triangle'), 45);
+        }
+
+        nodeLit(count) {
+          const idx = Math.min(this.scale.length - 2, (count % 6) + 2);
+          this.pluck(this.scale[idx], 0.15, 0.65, 'sine');
+          setTimeout(() => this.pluck(this.scale[idx] * 1.5, 0.1, 0.5, 'triangle'), 60);
+        }
+
+        blightBreak() {
+          this.pluck(196, 0.14, 0.35, 'sawtooth');
+          setTimeout(() => this.pluck(523.25, 0.13, 0.5, 'triangle'), 50);
+        }
+
+        hurt() {
+          this.pluck(130.81, 0.16, 0.35, 'sawtooth');
+        }
+
+        win() {
+          [261.63, 329.63, 392.0, 523.25, 659.25, 783.99].forEach((f, i) => {
+            setTimeout(() => this.pluck(f, 0.12, 0.85, 'sine'), i * 75);
+          });
+        }
+      }
+
+      const audio = new HarmonicAudio();
+
+      // ============================================================
+      // 2. VIRTUAL ARENA & CHAMBER DEFINITIONS (Normalized 1000x620)
+      // ============================================================
+      const W = 1000;
+      const H = 620;
+
+      const TIER_COLORS = [
+        '#ffbe55', // Tier 1: Amber
+        '#45e6c8', // Tier 2: Teal
+        '#ff5e9c', // Tier 3: Rose
+        '#fff0b8'  // Tier 4+: Solar Gold
+      ];
+
+      function tierColor(tier) {
+        return TIER_COLORS[Math.min(TIER_COLORS.length - 1, Math.max(0, tier - 1))];
+      }
+
+      const CHAMBERS = [
+        {
+          id: 0,
+          num: 'Room 1',
+          title: 'First Bounce',
+          desc: 'Bounce shots off the gold mirrors to light up the level I & II crystals.',
+          hint: 'Click to shoot! Every bounce levels up your shot — bounce once to light the teal (II) crystal.',
+          vessel: { x: 180, y: 310 },
+          nodes: [
+            { x: 520, y: 170, reqTier: 1 },
+            { x: 810, y: 310, reqTier: 2 },
+            { x: 520, y: 460, reqTier: 2 }
+          ],
+          mirrors: [
+            { x: 760, y: 140, len: 130, angle: 0.78, rotatable: true },
+            { x: 760, y: 480, len: 130, angle: -0.78, rotatable: true }
+          ],
+          blights: [],
+          wells: [],
+          splitters: []
+        },
+        {
+          id: 1,
+          num: 'Room 2',
+          title: 'Catch Your Shot',
+          desc: 'Bounce a shot back to yourself and hit Space to power it up.',
+          hint: 'Bounce a shot back into your teal ring and hit Space (or Right-Click) to boost it to level III!',
+          vessel: { x: 200, y: 310 },
+          nodes: [
+            { x: 820, y: 170, reqTier: 2 },
+            { x: 820, y: 450, reqTier: 3 },
+            { x: 520, y: 310, reqTier: 3 }
+          ],
+          mirrors: [
+            { x: 880, y: 310, len: 150, angle: Math.PI / 2, rotatable: false },
+            { x: 520, y: 120, len: 120, angle: 0.12, rotatable: true },
+            { x: 520, y: 500, len: 120, angle: -0.12, rotatable: true }
+          ],
+          blights: [],
+          wells: [],
+          splitters: []
+        },
+        {
+          id: 2,
+          num: 'Room 3',
+          title: 'Send It Back',
+          desc: 'Blight cores shoot purple shards at you — parry them right back!',
+          hint: 'Move with WASD and hit Space right when a purple shard enters your ring to bounce it back!',
+          vessel: { x: 190, y: 310 },
+          nodes: [
+            { x: 460, y: 145, reqTier: 1 },
+            { x: 460, y: 475, reqTier: 2 },
+            { x: 830, y: 310, reqTier: 2 }
+          ],
+          mirrors: [
+            { x: 650, y: 160, len: 120, angle: 0.65, rotatable: true },
+            { x: 650, y: 460, len: 120, angle: -0.65, rotatable: true }
+          ],
+          blights: [
+            { x: 760, y: 190, cooldown: 2.6 },
+            { x: 760, y: 430, cooldown: 3.1 }
+          ],
+          wells: [],
+          splitters: []
+        },
+        {
+          id: 3,
+          num: 'Room 4',
+          title: 'Double Shot',
+          desc: 'Shoot through the middle diamond to split your beam into two.',
+          hint: 'Fire through the glowing diamond to double your shots, then parry them when they come back!',
+          vessel: { x: 165, y: 310 },
+          nodes: [
+            { x: 500, y: 115, reqTier: 2 },
+            { x: 500, y: 505, reqTier: 2 },
+            { x: 845, y: 155, reqTier: 3 },
+            { x: 845, y: 465, reqTier: 3 }
+          ],
+          mirrors: [
+            { x: 720, y: 110, len: 125, angle: 0.45, rotatable: true },
+            { x: 720, y: 510, len: 125, angle: -0.45, rotatable: true }
+          ],
+          blights: [
+            { x: 850, y: 310, cooldown: 2.5 }
+          ],
+          wells: [],
+          splitters: [
+            { x: 470, y: 310, r: 22 }
+          ]
+        },
+        {
+          id: 4,
+          num: 'Room 5',
+          title: 'Gravity Curve',
+          desc: 'Use the gravity core in the middle to curve your shots around.',
+          hint: 'The gravity core bends your shots in a curve — mix curves with mirror bounces!',
+          vessel: { x: 170, y: 310 },
+          nodes: [
+            { x: 510, y: 135, reqTier: 2 },
+            { x: 510, y: 485, reqTier: 2 },
+            { x: 850, y: 200, reqTier: 3 },
+            { x: 850, y: 420, reqTier: 3 }
+          ],
+          mirrors: [
+            { x: 350, y: 130, len: 115, angle: -0.5, rotatable: true },
+            { x: 350, y: 490, len: 115, angle: 0.5, rotatable: true }
+          ],
+          blights: [
+            { x: 740, y: 310, cooldown: 2.4 }
+          ],
+          wells: [
+            { x: 520, y: 310, r: 28, pull: 26000 }
+          ],
+          splitters: []
+        },
+        {
+          id: 5,
+          num: 'Room 6',
+          title: 'The Final Room',
+          desc: 'Mirrors, splitters, gravity, and blight all together. Fix the last room!',
+          hint: 'Final room! Chain parries and splits to reach level IV Gold and restore the last crystal.',
+          vessel: { x: 155, y: 310 },
+          nodes: [
+            { x: 390, y: 125, reqTier: 2 },
+            { x: 390, y: 495, reqTier: 2 },
+            { x: 690, y: 125, reqTier: 3 },
+            { x: 690, y: 495, reqTier: 3 },
+            { x: 870, y: 310, reqTier: 4 }
+          ],
+          mirrors: [
+            { x: 540, y: 110, len: 120, angle: 0.15, rotatable: true },
+            { x: 540, y: 510, len: 120, angle: -0.15, rotatable: true },
+            { x: 860, y: 140, len: 115, angle: 0.85, rotatable: true },
+            { x: 860, y: 480, len: 115, angle: -0.85, rotatable: true }
+          ],
+          blights: [
+            { x: 770, y: 225, cooldown: 2.5 },
+            { x: 770, y: 395, cooldown: 2.9 }
+          ],
+          wells: [
+            { x: 600, y: 310, r: 24, pull: 22000 }
+          ],
+          splitters: [
+            { x: 380, y: 310, r: 20 }
+          ]
+        }
+      ];
+
+      // ============================================================
+      // 3. PERSISTENT STORAGE
+      // ============================================================
+      const SAVE_KEY = 'kintsugi_echo_save_v1';
+      function loadSave() {
+        try {
+          const s = localStorage.getItem(SAVE_KEY);
+          return s ? JSON.parse(s) : {};
+        } catch (_) {
+          return {};
+        }
+      }
+      function writeSave(obj) {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(obj));
+        } catch (_) {}
+      }
+      let saveData = loadSave();
+
+      // ============================================================
+      // 4. DOM & CANVAS SCALING
+      // ============================================================
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+      const hudChamber = document.getElementById('hud-chamber');
+      const hudRestoreBar = document.getElementById('hud-restore-bar');
+      const hudRestorePct = document.getElementById('hud-restore-pct');
+      const hudShots = document.getElementById('hud-shots');
+      const hudScore = document.getElementById('hud-score');
+      const hudHp = document.getElementById('hud-hp');
+      const toast = document.getElementById('toast');
+
+      const overlayTitle = document.getElementById('overlay-title');
+      const overlayHowto = document.getElementById('overlay-howto');
+      const overlayWin = document.getElementById('overlay-win');
+      const overlayFail = document.getElementById('overlay-fail');
+      const chamberGrid = document.getElementById('chamber-grid');
+
+      const howtoEyebrow = document.getElementById('howto-eyebrow');
+      const howtoTitle = document.getElementById('howto-title');
+      const howtoTip = document.getElementById('howto-tip');
+      const btnStartPlay = document.getElementById('btn-start-play');
+      const btnHowtoBack = document.getElementById('btn-howto-back');
+
+      const btnSound = document.getElementById('btn-sound');
+      const btnReset = document.getElementById('btn-reset');
+      const btnMenu = document.getElementById('btn-menu');
+      const btnHowto = document.getElementById('btn-howto');
+      const btnParry = document.getElementById('btn-parry');
+      const btnEnter = document.getElementById('btn-enter');
+      const btnEndless = document.getElementById('btn-endless');
+      const btnNext = document.getElementById('btn-next');
+      const btnReplay = document.getElementById('btn-replay');
+      const btnWinMenu = document.getElementById('btn-win-menu');
+      const btnFailRetry = document.getElementById('btn-fail-retry');
+      const btnFailMenu = document.getElementById('btn-fail-menu');
+
+      let dpr = 1;
+      let screenW = 960;
+      let screenH = 540;
+      let scale = 1;
+      let offX = 0;
+      let offY = 0;
+
+      function resize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        screenW = Math.max(320, rect.width);
+        screenH = Math.max(320, rect.height);
+        canvas.width = Math.floor(screenW * dpr);
+        canvas.height = Math.floor(screenH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const padX = 24;
+        const padTop = 64;
+        const padBot = 68;
+        scale = Math.min((screenW - padX * 2) / W, (screenH - padTop - padBot) / H);
+        scale = Math.max(0.28, scale);
+        offX = (screenW - W * scale) * 0.5;
+        offY = padTop + (screenH - padTop - padBot - H * scale) * 0.5;
+      }
+
+      function toWorld(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: (clientX - rect.left - offX) / scale,
+          y: (clientY - rect.top - offY) / scale
+        };
+      }
+
+      // ============================================================
+      // 5. KINTSUGI FRACTURE NETWORK (Procedural Art Background)
+      // ============================================================
+      let fractures = [];
+      let dust = [];
+
+      function buildFractures(seed) {
+        fractures = [];
+        let s = (seed + 1) * 1337;
+        const rand = () => {
+          s = (s * 16807) % 2147483647;
+          return (s - 1) / 2147483646;
+        };
+        for (let i = 0; i < 22; i++) {
+          let x = rand() * W;
+          let y = rand() * H;
+          const pts = [{ x, y }];
+          const segs = 4 + Math.floor(rand() * 4);
+          let ang = rand() * Math.PI * 2;
+          for (let j = 0; j < segs; j++) {
+            ang += (rand() - 0.5) * 1.1;
+            const len = 55 + rand() * 85;
+            x = Math.max(12, Math.min(W - 12, x + Math.cos(ang) * len));
+            y = Math.max(12, Math.min(H - 12, y + Math.sin(ang) * len));
+            pts.push({ x, y });
+          }
+          fractures.push({ pts, threshold: i / 22 });
+        }
+      }
+
+      function initDust() {
+        dust = [];
+        for (let i = 0; i < 42; i++) {
+          dust.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: 1 + Math.random() * 2.2,
+            vx: (Math.random() - 0.5) * 14,
+            vy: -6 - Math.random() * 14,
+            a: 0.2 + Math.random() * 0.5
+          });
+        }
+      }
+
+      // ============================================================
+      // 6. GAME STATE
+      // ============================================================
+      const state = {
+        mode: 'title', // 'title' | 'howto' | 'playing' | 'paused_howto' | 'win' | 'fail'
+        pendingEndless: false,
+        endless: false,
+        selectedChamber: 0,
+        chamberIdx: 0,
+        time: 0,
+        hitstop: 0,
+        shake: 0,
+        score: 0,
+        shots: 0,
+        parries: 0,
+        maxTier: 1,
+        restoredRatio: 0,
+        visualRestore: 0,
+        vessel: { x: 180, y: 310, r: 18, parryR: 62, parryTimer: 0, parryCd: 0, hp: 3, maxHp: 3, invuln: 0 },
+        nodes: [],
+        mirrors: [],
+        blights: [],
+        wells: [],
+        splitters: [],
+        pulses: [],
+        rings: [],
+        particles: [],
+        popups: [],
+        mouse: { x: 500, y: 310, down: false },
+        draggingMirror: null,
+        keys: { up: false, down: false, left: false, right: false },
+        endlessSpawnTimer: 0,
+        toastTimer: 0
+      };
+
+      function showToast(msg, dur = 4.5) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        state.toastTimer = dur;
+      }
+
+      function openHowTo(fromGame, endlessFlag = false) {
+        if (fromGame) {
+          state.mode = 'paused_howto';
+          state.keys = { up: false, down: false, left: false, right: false };
+          state.draggingMirror = null;
+          howtoEyebrow.textContent = 'Paused · Controls';
+          howtoTitle.textContent = state.endless ? 'Endless Mode' : `${CHAMBERS[state.chamberIdx].num}: ${CHAMBERS[state.chamberIdx].title}`;
+          howtoTip.textContent = state.endless
+            ? 'Endless Mode: Parry incoming Blight shards and see how long you can last!'
+            : CHAMBERS[state.chamberIdx].hint;
+          btnStartPlay.textContent = 'Resume Game';
+          btnHowtoBack.textContent = 'Back to Rooms';
+        } else {
+          state.mode = 'howto';
+          state.pendingEndless = endlessFlag;
+          howtoEyebrow.textContent = 'Step 2 · Before You Start';
+          howtoTitle.textContent = endlessFlag ? 'Endless Mode' : `${CHAMBERS[state.selectedChamber].num}: ${CHAMBERS[state.selectedChamber].title}`;
+          howtoTip.textContent = endlessFlag
+            ? 'Endless Mode: Parry incoming Blight shards and see how long you can last!'
+            : CHAMBERS[state.selectedChamber].hint;
+          btnStartPlay.textContent = endlessFlag ? 'Start Endless Mode' : 'Start Playing';
+          btnHowtoBack.textContent = 'Back to Story & Rooms';
+        }
+        overlayTitle.classList.add('hidden');
+        overlayWin.classList.add('hidden');
+        overlayFail.classList.add('hidden');
+        overlayHowto.classList.remove('hidden');
+      }
+
+      function startChamber(idx, endless = false) {
+        state.endless = endless;
+        state.chamberIdx = idx;
+        state.mode = 'playing';
+        state.time = 0;
+        state.hitstop = 0;
+        state.shake = 0;
+        state.score = 0;
+        state.shots = 0;
+        state.parries = 0;
+        state.maxTier = 1;
+        state.restoredRatio = 0;
+        state.visualRestore = 0;
+        state.pulses = [];
+        state.rings = [];
+        state.particles = [];
+        state.popups = [];
+        state.draggingMirror = null;
+
+        buildFractures(endless ? 99 : idx);
+
+        if (endless) {
+          state.vessel = { x: W * 0.5, y: H * 0.5, r: 18, parryR: 66, parryTimer: 0, parryCd: 0, hp: 3, maxHp: 3, invuln: 0 };
+          state.nodes = [];
+          state.mirrors = [
+            { x: 220, y: 160, len: 120, angle: -0.6, rotatable: true },
+            { x: 780, y: 160, len: 120, angle: 0.6, rotatable: true },
+            { x: 220, y: 460, len: 120, angle: 0.6, rotatable: true },
+            { x: 780, y: 460, len: 120, angle: -0.6, rotatable: true }
+          ];
+          state.blights = [
+            { x: 140, y: 310, cooldown: 2.3, timer: 1.4, alive: true, hp: 1 },
+            { x: 860, y: 310, cooldown: 2.6, timer: 2.0, alive: true, hp: 1 }
+          ];
+          state.wells = [];
+          state.splitters = [{ x: W * 0.5, y: 160, r: 18, cd: 0 }];
+          state.endlessSpawnTimer = 4.0;
+          showToast('Endless Mode: Bounce back Blight shards & survive as long as you can!');
+        } else {
+          const ch = CHAMBERS[idx];
+          state.vessel = { x: ch.vessel.x, y: ch.vessel.y, r: 18, parryR: 64, parryTimer: 0, parryCd: 0, hp: 3, maxHp: 3, invuln: 0 };
+          state.nodes = ch.nodes.map((n) => ({ ...n, r: 22, lit: false, pulseAnim: 0 }));
+          state.mirrors = ch.mirrors.map((m) => ({ ...m }));
+          state.blights = ch.blights.map((b, i) => ({ ...b, timer: 1.2 + i * 0.7, alive: true, hp: 1 }));
+          state.wells = ch.wells.map((w) => ({ ...w }));
+          state.splitters = ch.splitters.map((sp) => ({ ...sp, cd: 0 }));
+          showToast(ch.hint, 5.5);
+        }
+
+        overlayTitle.classList.add('hidden');
+        overlayHowto.classList.add('hidden');
+        overlayWin.classList.add('hidden');
+        overlayFail.classList.add('hidden');
+        updateHud();
+        audio.ensure();
+      }
+
+      function updateHud() {
+        if (state.endless) {
+          hudChamber.textContent = 'Endless Mode';
+          hudRestoreBar.style.width = `${Math.min(100, Math.floor((state.score / 2500) * 100))}%`;
+          hudRestorePct.textContent = `${state.parries} Parries`;
+        } else {
+          const ch = CHAMBERS[state.chamberIdx];
+          hudChamber.textContent = `${ch.num} · ${ch.title}`;
+          const pct = Math.round(state.restoredRatio * 100);
+          hudRestoreBar.style.width = `${pct}%`;
+          hudRestorePct.textContent = `${pct}%`;
+        }
+        hudShots.textContent = `Shots: ${state.shots}`;
+        hudScore.textContent = `Score: ${state.score}`;
+        const v = state.vessel;
+        hudHp.textContent = 'HP: ' + '●'.repeat(Math.max(0, v.hp)) + '○'.repeat(Math.max(0, v.maxHp - v.hp));
+      }
+
+      // ============================================================
+      // 7. MECHANICS: FIRE, PARRY ("BOUNCE BACK!"), MIRRORS, PHYSICS
+      // ============================================================
+      function spawnRing(x, y, maxR, color) {
+        state.rings.push({ x, y, r: 8, maxR, color, life: 0.45, maxLife: 0.45 });
+      }
+
+      function spawnSparks(x, y, color, count = 12, speed = 220) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = speed * (0.3 + Math.random() * 0.75);
+          state.particles.push({
+            x, y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            r: 2 + Math.random() * 3,
+            color,
+            life: 0.35 + Math.random() * 0.35,
+            maxLife: 0.7
+          });
+        }
+      }
+
+      function addPopup(x, y, text, color) {
+        state.popups.push({ x, y, text, color, life: 0.95, maxLife: 0.95 });
+      }
+
+      function firePulse(tx, ty) {
+        if (state.mode !== 'playing') return;
+        const v = state.vessel;
+        const dx = tx - v.x;
+        const dy = ty - v.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const speed = 520;
+        const activeFriendly = state.pulses.filter((p) => !p.hostile);
+        if (activeFriendly.length >= 6) return;
+
+        state.shots += 1;
+        state.pulses.push({
+          x: v.x + (dx / len) * (v.r + 10),
+          y: v.y + (dy / len) * (v.r + 10),
+          vx: (dx / len) * speed,
+          vy: (dy / len) * speed,
+          r: 8,
+          tier: 1,
+          bounces: 0,
+          maxBounces: 7,
+          hostile: false,
+          age: 0,
+          trail: [],
+          splitGuard: 0
+        });
+        audio.fire();
+        spawnRing(v.x, v.y, 44, '#ffbe55');
+        updateHud();
+      }
+
+      function triggerParry() {
+        if (state.mode !== 'playing') return;
+        const v = state.vessel;
+        if (v.parryCd > 0) return;
+        v.parryTimer = 0.22;
+        v.parryCd = 0.34;
+        spawnRing(v.x, v.y, v.parryR + 14, '#45e6c8');
+
+        let caught = 0;
+        const aimAngle = Math.atan2(state.mouse.y - v.y, state.mouse.x - v.x);
+
+        for (const p of state.pulses) {
+          const dist = Math.hypot(p.x - v.x, p.y - v.y);
+          if (dist <= v.parryR + p.r + 6 && (p.hostile || p.age > 0.22)) {
+            caught += 1;
+            const wasHostile = p.hostile;
+            p.hostile = false;
+            p.tier = Math.min(4, wasHostile ? Math.max(2, p.tier + 1) : p.tier + 1);
+            if (p.tier > state.maxTier) state.maxTier = p.tier;
+            p.bounces = 0;
+            p.maxBounces = 8;
+            p.age = 0;
+
+            const spd = Math.min(760, Math.hypot(p.vx, p.vy) * 1.18 + 90);
+            p.vx = Math.cos(aimAngle) * spd;
+            p.vy = Math.sin(aimAngle) * spd;
+
+            state.parries += 1;
+            state.score += 150 * p.tier;
+            audio.parry(state.parries);
+            spawnSparks(p.x, p.y, tierColor(p.tier), 18, 280);
+            spawnRing(p.x, p.y, 75, tierColor(p.tier));
+            addPopup(
+              v.x,
+              v.y - 34,
+              wasHostile ? `BOUNCED BACK! TIER ${roman(p.tier)}` : `REBOUND! TIER ${roman(p.tier)}`,
+              tierColor(p.tier)
+            );
+          }
+        }
+
+        if (caught > 0) {
+          state.hitstop = 0.045;
+          state.shake = 7;
+          updateHud();
+        } else {
+          audio.pluck(220, 0.06, 0.14, 'sine');
+        }
+      }
+
+      function roman(n) {
+        return ['I', 'II', 'III', 'IV'][Math.min(3, Math.max(0, n - 1))];
+      }
+
+      function reflectSegment(px, py, vx, vy, ax, ay, bx, by) {
+        const abx = bx - ax;
+        const aby = by - ay;
+        const abLenSq = abx * abx + aby * aby;
+        if (abLenSq < 1e-4) return null;
+        const t = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / abLenSq));
+        const cx = ax + abx * t;
+        const cy = ay + aby * t;
+        const dx = px - cx;
+        const dy = py - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 13) {
+          const nx = dist > 0.001 ? dx / dist : -aby / Math.sqrt(abLenSq);
+          const ny = dist > 0.001 ? dy / dist : abx / Math.sqrt(abLenSq);
+          const dot = vx * nx + vy * ny;
+          if (dot < 0) {
+            return {
+              nx, ny,
+              rx: vx - 2 * dot * nx,
+              ry: vy - 2 * dot * ny,
+              cx, cy
+            };
+          }
+        }
+        return null;
+      }
+
+      function update(dt) {
+        state.time += dt;
+        for (const d of dust) {
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+          if (d.y < -10) { d.y = H + 10; d.x = Math.random() * W; }
+          if (d.x < -10) d.x = W + 10;
+          if (d.x > W + 10) d.x = -10;
+        }
+
+        if (state.toastTimer > 0) {
+          state.toastTimer -= dt;
+          if (state.toastTimer <= 0) toast.classList.remove('show');
+        }
+
+        if (state.mode !== 'playing') return;
+
+        if (state.hitstop > 0) {
+          state.hitstop -= dt;
+          return;
+        }
+        if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 32);
+
+        const v = state.vessel;
+        if (v.parryTimer > 0) v.parryTimer -= dt;
+        if (v.parryCd > 0) v.parryCd -= dt;
+        if (v.invuln > 0) v.invuln -= dt;
+
+        // Smooth vessel movement
+        const mx = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+        const my = (state.keys.down ? 1 : 0) - (state.keys.up ? 1 : 0);
+        if (mx !== 0 || my !== 0) {
+          const ml = Math.hypot(mx, my);
+          v.x = Math.max(36, Math.min(W - 36, v.x + (mx / ml) * 280 * dt));
+          v.y = Math.max(36, Math.min(H - 36, v.y + (my / ml) * 280 * dt));
+        }
+
+        // Splitters cooldown
+        for (const sp of state.splitters) {
+          if (sp.cd > 0) sp.cd -= dt;
+        }
+
+        // Endless spawning
+        if (state.endless) {
+          state.endlessSpawnTimer -= dt;
+          const aliveBlights = state.blights.filter((b) => b.alive).length;
+          if (state.endlessSpawnTimer <= 0 && aliveBlights < 4) {
+            state.endlessSpawnTimer = Math.max(2.0, 4.2 - state.time * 0.03);
+            const edge = Math.floor(Math.random() * 4);
+            const bx = edge === 0 ? 90 : (edge === 1 ? W - 90 : 160 + Math.random() * (W - 320));
+            const by = edge === 2 ? 90 : (edge === 3 ? H - 90 : 120 + Math.random() * (H - 240));
+            state.blights.push({ x: bx, y: by, cooldown: 2.2, timer: 1.2, alive: true, hp: 1 });
+          }
+        }
+
+        // Blight Cores firing
+        for (const b of state.blights) {
+          if (!b.alive) continue;
+          b.timer -= dt;
+          if (b.timer <= 0) {
+            b.timer = b.cooldown;
+            const dx = v.x - b.x;
+            const dy = v.y - b.y;
+            const len = Math.hypot(dx, dy) || 1;
+            state.pulses.push({
+              x: b.x + (dx / len) * 24,
+              y: b.y + (dy / len) * 24,
+              vx: (dx / len) * 280,
+              vy: (dy / len) * 280,
+              r: 9,
+              tier: 1,
+              bounces: 0,
+              maxBounces: 2,
+              hostile: true,
+              age: 0,
+              trail: [],
+              splitGuard: 0
+            });
+            spawnRing(b.x, b.y, 40, '#b94cff');
+          }
+        }
+
+        // Pulses physics
+        for (let i = state.pulses.length - 1; i >= 0; i--) {
+          const p = state.pulses[i];
+          p.age += dt;
+          if (p.splitGuard > 0) p.splitGuard -= dt;
+
+          // Gravity Wells
+          for (const w of state.wells) {
+            const dx = w.x - p.x;
+            const dy = w.y - p.y;
+            const dSq = Math.max(900, dx * dx + dy * dy);
+            const d = Math.sqrt(dSq);
+            const force = (w.pull / dSq) * dt;
+            p.vx += (dx / d) * force;
+            p.vy += (dy / d) * force;
+          }
+
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.trail.push({ x: p.x, y: p.y });
+          if (p.trail.length > 18) p.trail.shift();
+
+          // Arena walls bounce
+          let bounced = false;
+          if (p.x < p.r + 12) { p.x = p.r + 12; p.vx = Math.abs(p.vx); bounced = true; }
+          if (p.x > W - p.r - 12) { p.x = W - p.r - 12; p.vx = -Math.abs(p.vx); bounced = true; }
+          if (p.y < p.r + 12) { p.y = p.r + 12; p.vy = Math.abs(p.vy); bounced = true; }
+          if (p.y > H - p.r - 12) { p.y = H - p.r - 12; p.vy = -Math.abs(p.vy); bounced = true; }
+
+          // Mirror bounces
+          for (const m of state.mirrors) {
+            const hx = Math.cos(m.angle) * (m.len * 0.5);
+            const hy = Math.sin(m.angle) * (m.len * 0.5);
+            const hit = reflectSegment(p.x, p.y, p.vx, p.vy, m.x - hx, m.y - hy, m.x + hx, m.y + hy);
+            if (hit) {
+              p.vx = hit.rx * 1.04;
+              p.vy = hit.ry * 1.04;
+              p.x = hit.cx + hit.nx * 14;
+              p.y = hit.cy + hit.ny * 14;
+              bounced = true;
+              break;
+            }
+          }
+
+          if (bounced) {
+            p.bounces += 1;
+            if (!p.hostile) {
+              p.tier = Math.min(4, p.tier + 1);
+              if (p.tier > state.maxTier) state.maxTier = p.tier;
+              state.score += 35 * p.tier;
+              audio.bounce(p.tier);
+              spawnRing(p.x, p.y, 46, tierColor(p.tier));
+              spawnSparks(p.x, p.y, tierColor(p.tier), 8, 170);
+            }
+            if (p.bounces > p.maxBounces) {
+              state.pulses.splice(i, 1);
+              continue;
+            }
+          }
+
+          // Prism Splitters
+          if (!p.hostile && p.splitGuard <= 0) {
+            for (const sp of state.splitters) {
+              if (Math.hypot(p.x - sp.x, p.y - sp.y) < sp.r + p.r) {
+                p.splitGuard = 0.25;
+                const ang = Math.atan2(p.vy, p.vx);
+                const spd = Math.hypot(p.vx, p.vy);
+                p.vx = Math.cos(ang - 0.42) * spd;
+                p.vy = Math.sin(ang - 0.42) * spd;
+                if (state.pulses.length < 10) {
+                  state.pulses.push({
+                    x: sp.x,
+                    y: sp.y,
+                    vx: Math.cos(ang + 0.42) * spd,
+                    vy: Math.sin(ang + 0.42) * spd,
+                    r: 8,
+                    tier: Math.min(4, p.tier + 1),
+                    bounces: p.bounces,
+                    maxBounces: 7,
+                    hostile: false,
+                    age: 0.25,
+                    trail: [],
+                    splitGuard: 0.25
+                  });
+                }
+                audio.parry(2);
+                spawnRing(sp.x, sp.y, 64, '#fff0b8');
+                break;
+              }
+            }
+          }
+
+          // Friendly pulse hits Crystal Nodes
+          if (!p.hostile) {
+            for (const n of state.nodes) {
+              if (!n.lit && Math.hypot(p.x - n.x, p.y - n.y) < n.r + p.r + 3) {
+                if (p.tier >= n.reqTier) {
+                  n.lit = true;
+                  n.pulseAnim = 1;
+                  state.score += 250 * p.tier;
+                  state.shake = 5;
+                  const litCount = state.nodes.filter((x) => x.lit).length;
+                  audio.nodeLit(litCount);
+                  spawnRing(n.x, n.y, 90, tierColor(p.tier));
+                  spawnSparks(n.x, n.y, '#fff0b8', 20, 260);
+                  addPopup(n.x, n.y - 24, 'RESTORED!', '#fff0b8');
+                  updateHud();
+                } else {
+                  const ang = Math.atan2(p.y - n.y, p.x - n.x);
+                  const spd = Math.hypot(p.vx, p.vy);
+                  p.vx = Math.cos(ang) * spd;
+                  p.vy = Math.sin(ang) * spd;
+                  addPopup(n.x, n.y - 24, `NEEDS TIER ${roman(n.reqTier)}`, '#a9b2c8');
+                  audio.pluck(190, 0.08, 0.2, 'sine');
+                }
+              }
+            }
+
+            // Friendly pulse hits Blight Cores
+            for (const b of state.blights) {
+              if (b.alive && Math.hypot(p.x - b.x, p.y - b.y) < 24 + p.r) {
+                b.alive = false;
+                state.score += 300 * p.tier;
+                state.hitstop = 0.04;
+                state.shake = 8;
+                audio.blightBreak();
+                spawnRing(b.x, b.y, 95, '#ff5e9c');
+                spawnSparks(b.x, b.y, '#ff5e9c', 22, 290);
+                addPopup(b.x, b.y - 22, 'BLIGHT CLEARED!', '#45e6c8');
+                state.pulses.splice(i, 1);
+                updateHud();
+                break;
+              }
+            }
+          } else {
+            // Hostile shard hits Vessel
+            if (Math.hypot(p.x - v.x, p.y - v.y) < v.r + p.r) {
+              state.pulses.splice(i, 1);
+              if (v.invuln <= 0) {
+                v.hp -= 1;
+                v.invuln = 1.2;
+                state.shake = 10;
+                audio.hurt();
+                spawnSparks(v.x, v.y, '#ff5e9c', 18, 240);
+                updateHud();
+                if (v.hp <= 0) {
+                  state.mode = 'fail';
+                  document.getElementById('fail-desc').textContent = state.endless
+                    ? `You scored ${state.score} points with ${state.parries} Bounce-Back parries in Endless Mode!`
+                    : 'Hit Space or Right-Click right when purple shards enter your teal ring to bounce them back.';
+                  overlayFail.classList.remove('hidden');
+                  return;
+                }
+              }
+            }
+          }
+        }
+
+        // Restoration Progress & Victory Check
+        if (!state.endless) {
+          const total = state.nodes.length + state.blights.length;
+          const done = state.nodes.filter((n) => n.lit).length + state.blights.filter((b) => !b.alive).length;
+          state.restoredRatio = total > 0 ? done / total : 1;
+          state.visualRestore += (state.restoredRatio - state.visualRestore) * Math.min(1, dt * 4.5);
+          updateHud();
+
+          if (total > 0 && done === total) {
+            state.mode = 'win';
+            audio.win();
+            const rank = state.shots <= total + 2 ? 'GOLD CLEAR' : (state.shots <= total + 6 ? 'SILVER CLEAR' : 'BRONZE CLEAR');
+            const prev = saveData[state.chamberIdx] || {};
+            saveData[state.chamberIdx] = {
+              score: Math.max(prev.score || 0, state.score),
+              rank
+            };
+            writeSave(saveData);
+
+            document.getElementById('win-rank').textContent = rank;
+            document.getElementById('win-title').textContent = `${CHAMBERS[state.chamberIdx].title} Fixed!`;
+            document.getElementById('win-score').textContent = String(state.score);
+            document.getElementById('win-tier').textContent = roman(state.maxTier);
+            document.getElementById('win-parries').textContent = String(state.parries);
+            btnNext.textContent = state.chamberIdx < CHAMBERS.length - 1
+              ? `Next: ${CHAMBERS[state.chamberIdx + 1].title}`
+              : 'Try Endless Mode';
+            overlayWin.classList.remove('hidden');
+          }
+        } else {
+          state.visualRestore = Math.min(1, state.score / 2500);
+        }
+
+        // Visual effects update
+        for (let i = state.rings.length - 1; i >= 0; i--) {
+          const rg = state.rings[i];
+          rg.life -= dt;
+          rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 10);
+          if (rg.life <= 0) state.rings.splice(i, 1);
+        }
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.life -= dt;
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= 0.96;
+          pt.vy *= 0.96;
+          if (pt.life <= 0) state.particles.splice(i, 1);
+        }
+        for (let i = state.popups.length - 1; i >= 0; i--) {
+          const pp = state.popups[i];
+          pp.life -= dt;
+          pp.y -= 34 * dt;
+          if (pp.life <= 0) state.popups.splice(i, 1);
+        }
+      }
+
+      // ============================================================
+      // 8. RAYCAST AIM PREVIEW (2 Predicted Ricochets)
+      // ============================================================
+      function computeAimPreview() {
+        const v = state.vessel;
+        let x = v.x;
+        let y = v.y;
+        const dx = state.mouse.x - x;
+        const dy = state.mouse.y - y;
+        const len = Math.hypot(dx, dy) || 1;
+        let vx = dx / len;
+        let vy = dy / len;
+        const pts = [{ x, y }];
+
+        for (let step = 0; step < 2; step++) {
+          let bestT = 460;
+          let hitNx = 0;
+          let hitNy = 0;
+          let didHit = false;
+
+          if (vx < -1e-4) { const t = (20 - x) / vx; if (t > 4 && t < bestT) { bestT = t; hitNx = 1; hitNy = 0; didHit = true; } }
+          if (vx > 1e-4) { const t = (W - 20 - x) / vx; if (t > 4 && t < bestT) { bestT = t; hitNx = -1; hitNy = 0; didHit = true; } }
+          if (vy < -1e-4) { const t = (20 - y) / vy; if (t > 4 && t < bestT) { bestT = t; hitNx = 0; hitNy = 1; didHit = true; } }
+          if (vy > 1e-4) { const t = (H - 20 - y) / vy; if (t > 4 && t < bestT) { bestT = t; hitNx = 0; hitNy = -1; didHit = true; } }
+
+          for (const m of state.mirrors) {
+            const hx = Math.cos(m.angle) * (m.len * 0.5);
+            const hy = Math.sin(m.angle) * (m.len * 0.5);
+            const ax = m.x - hx, ay = m.y - hy;
+            const sx = hx * 2, sy = hy * 2;
+            const denom = vx * sy - vy * sx;
+            if (Math.abs(denom) > 1e-5) {
+              const qpx = ax - x, qpy = ay - y;
+              const t = (qpx * sy - qpy * sx) / denom;
+              const u = (qpx * vy - qpy * vx) / denom;
+              if (t > 6 && t < bestT && u >= 0 && u <= 1) {
+                bestT = t;
+                const ml = Math.hypot(sx, sy);
+                hitNx = -sy / ml;
+                hitNy = sx / ml;
+                if (vx * hitNx + vy * hitNy > 0) { hitNx = -hitNx; hitNy = -hitNy; }
+                didHit = true;
+              }
+            }
+          }
+
+          x += vx * bestT;
+          y += vy * bestT;
+          pts.push({ x, y });
+          if (!didHit) break;
+          const dot = vx * hitNx + vy * hitNy;
+          vx -= 2 * dot * hitNx;
+          vy -= 2 * dot * hitNy;
+        }
+        return pts;
+      }
+
+      // ============================================================
+      // 9. RENDERING (Stained-Glass Brass & Kintsugi Gold)
+      // ============================================================
+      function draw() {
+        ctx.fillStyle = '#0b0d17';
+        ctx.fillRect(0, 0, screenW, screenH);
+
+        const sx = state.shake ? (Math.random() - 0.5) * state.shake : 0;
+        const sy = state.shake ? (Math.random() - 0.5) * state.shake : 0;
+
+        ctx.save();
+        ctx.translate(offX + sx, offY + sy);
+        ctx.scale(scale, scale);
+
+        const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, W * 0.65);
+        const glowAlpha = 0.08 + state.visualRestore * 0.24;
+        bgGrad.addColorStop(0, `rgba(245, 200, 110, ${glowAlpha})`);
+        bgGrad.addColorStop(0.55, '#13182b');
+        bgGrad.addColorStop(1, '#090b14');
+        ctx.fillStyle = bgGrad;
+        ctx.beginPath();
+        ctx.roundRect(0, 0, W, H, 18);
+        ctx.fill();
+
+        ctx.strokeStyle = `rgba(245, 200, 110, ${0.06 + state.visualRestore * 0.12})`;
+        ctx.lineWidth = 1.5;
+        [130, 240, 360].forEach((r) => {
+          ctx.beginPath();
+          ctx.arc(W * 0.5, H * 0.5, r, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+
+        for (const f of fractures) {
+          const healed = state.visualRestore >= f.threshold && state.visualRestore > 0.01;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(f.pts[0].x, f.pts[0].y);
+          for (let i = 1; i < f.pts.length; i++) ctx.lineTo(f.pts[i].x, f.pts[i].y);
+          if (healed) {
+            ctx.strokeStyle = 'rgba(255, 224, 130, 0.68)';
+            ctx.shadowColor = '#f5c86e';
+            ctx.shadowBlur = 12;
+            ctx.lineWidth = 2.4;
+          } else {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+            ctx.lineWidth = 1.4;
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (const d of dust) {
+          ctx.fillStyle = `rgba(255, 232, 168, ${d.a * (0.4 + state.visualRestore * 0.6)})`;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.strokeStyle = `rgba(245, 200, 110, ${0.35 + state.visualRestore * 0.45})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(10, 10, W - 20, H - 20, 14);
+        ctx.stroke();
+
+        for (const w of state.wells) {
+          ctx.save();
+          ctx.translate(w.x, w.y);
+          ctx.rotate(state.time * 0.9);
+          ctx.strokeStyle = 'rgba(69, 230, 200, 0.45)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.arc(0, 0, w.r + 22, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#142638';
+          ctx.beginPath();
+          ctx.arc(0, 0, w.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#f5c86e';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (const sp of state.splitters) {
+          ctx.save();
+          ctx.translate(sp.x, sp.y);
+          ctx.rotate(Math.PI / 4 + Math.sin(state.time * 2) * 0.08);
+          ctx.fillStyle = 'rgba(255, 240, 184, 0.2)';
+          ctx.strokeStyle = '#fff0b8';
+          ctx.shadowColor = '#fff0b8';
+          ctx.shadowBlur = 12;
+          ctx.lineWidth = 2.5;
+          ctx.fillRect(-sp.r * 0.72, -sp.r * 0.72, sp.r * 1.44, sp.r * 1.44);
+          ctx.strokeRect(-sp.r * 0.72, -sp.r * 0.72, sp.r * 1.44, sp.r * 1.44);
+          ctx.restore();
+        }
+
+        for (const m of state.mirrors) {
+          const hx = Math.cos(m.angle) * (m.len * 0.5);
+          const hy = Math.sin(m.angle) * (m.len * 0.5);
+          ctx.save();
+          ctx.strokeStyle = m.rotatable ? '#f5c86e' : '#8aa2bf';
+          ctx.shadowColor = m.rotatable ? '#f5c86e' : '#45e6c8';
+          ctx.shadowBlur = m === state.draggingMirror ? 18 : 8;
+          ctx.lineWidth = 7;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(m.x - hx, m.y - hy);
+          ctx.lineTo(m.x + hx, m.y + hy);
+          ctx.stroke();
+
+          if (m.rotatable) {
+            ctx.fillStyle = '#0e1324';
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fff0b8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        for (const n of state.nodes) {
+          const col = tierColor(n.reqTier);
+          ctx.save();
+          ctx.translate(n.x, n.y);
+          if (n.lit) {
+            ctx.rotate(state.time * 1.2);
+            ctx.fillStyle = '#fff0b8';
+            ctx.shadowColor = '#f5c86e';
+            ctx.shadowBlur = 22;
+            ctx.beginPath();
+            for (let k = 0; k < 8; k++) {
+              const a = (k * Math.PI) / 4;
+              const rr = k % 2 === 0 ? n.r + 3 : n.r * 0.55;
+              if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+              else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+            }
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.fillStyle = 'rgba(14, 18, 32, 0.85)';
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, n.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = col;
+            ctx.font = '700 13px Cinzel, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(roman(n.reqTier), 0, 1);
+          }
+          ctx.restore();
+        }
+
+        for (const b of state.blights) {
+          if (!b.alive) continue;
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          ctx.rotate(-state.time * 1.6);
+          ctx.fillStyle = '#30143f';
+          ctx.strokeStyle = '#d35cff';
+          ctx.shadowColor = '#b94cff';
+          ctx.shadowBlur = 16;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = (k * Math.PI) / 3;
+            const r1 = 22, r2 = 12;
+            ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+            ctx.lineTo(Math.cos(a + Math.PI / 6) * r2, Math.sin(a + Math.PI / 6) * r2);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (state.mode === 'playing' && !state.draggingMirror) {
+          const pts = computeAimPreview();
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 226, 153, 0.34)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([7, 7]);
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const v = state.vessel;
+        ctx.save();
+        ctx.translate(v.x, v.y);
+        ctx.strokeStyle = v.parryTimer > 0 ? '#45e6c8' : 'rgba(69, 230, 200, 0.24)';
+        ctx.lineWidth = v.parryTimer > 0 ? 4 : 1.5;
+        if (v.parryTimer > 0) {
+          ctx.shadowColor = '#45e6c8';
+          ctx.shadowBlur = 18;
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, v.parryR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const blink = v.invuln > 0 && Math.floor(v.invuln * 14) % 2 === 0;
+        if (!blink) {
+          ctx.fillStyle = '#182038';
+          ctx.strokeStyle = '#f5c86e';
+          ctx.shadowColor = '#f5c86e';
+          ctx.shadowBlur = 14;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, v.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fff0b8';
+          ctx.beginPath();
+          ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        for (const p of state.pulses) {
+          const col = p.hostile ? '#d35cff' : tierColor(p.tier);
+          ctx.save();
+          if (p.trail.length > 1) {
+            ctx.strokeStyle = col;
+            ctx.lineCap = 'round';
+            for (let t = 1; t < p.trail.length; t++) {
+              ctx.globalAlpha = (t / p.trail.length) * 0.55;
+              ctx.lineWidth = (t / p.trail.length) * p.r * 1.4;
+              ctx.beginPath();
+              ctx.moveTo(p.trail[t - 1].x, p.trail[t - 1].y);
+              ctx.lineTo(p.trail[t].x, p.trail[t].y);
+              ctx.stroke();
+            }
+          }
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = col;
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const rg of state.rings) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, rg.life / rg.maxLife);
+          ctx.strokeStyle = rg.color;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (const pt of state.particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const pp of state.popups) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pp.life / pp.maxLife);
+          ctx.font = '700 15px Cinzel, serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#090b14';
+          ctx.fillText(pp.text, pp.x + 1, pp.y + 1);
+          ctx.fillStyle = pp.color;
+          ctx.fillText(pp.text, pp.x, pp.y);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // ============================================================
+      // 10. INPUT LISTENERS (Mouse, Touch, Keyboard, UI)
+      // ============================================================
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state.mode !== 'playing') return;
+        audio.ensure();
+        const pt = toWorld(e.clientX, e.clientY);
+        state.mouse.x = pt.x;
+        state.mouse.y = pt.y;
+
+        if (e.button === 2) {
+          triggerParry();
+          return;
+        }
+
+        for (const m of state.mirrors) {
+          if (m.rotatable && Math.hypot(pt.x - m.x, pt.y - m.y) <= m.len * 0.5 + 10) {
+            state.draggingMirror = m;
+            return;
+          }
+        }
+
+        if (Math.hypot(pt.x - state.vessel.x, pt.y - state.vessel.y) <= state.vessel.parryR * 0.65) {
+          triggerParry();
+          return;
+        }
+
+        firePulse(pt.x, pt.y);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const pt = toWorld(e.clientX, e.clientY);
+        state.mouse.x = pt.x;
+        state.mouse.y = pt.y;
+        if (state.draggingMirror) {
+          state.draggingMirror.angle = Math.atan2(pt.y - state.draggingMirror.y, pt.x - state.draggingMirror.x);
+        }
+      });
+
+      window.addEventListener('pointerup', () => {
+        state.draggingMirror = null;
+      });
+
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      window.addEventListener('keydown', (e) => {
+        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+          e.preventDefault();
+        }
+        if (e.code === 'Escape' && state.mode === 'paused_howto') {
+          overlayHowto.classList.add('hidden');
+          state.mode = 'playing';
+          return;
+        }
+        if (state.mode !== 'playing') return;
+        if (e.code === 'Space') triggerParry();
+        if (e.code === 'KeyR') startChamber(state.chamberIdx, state.endless);
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') state.keys.up = true;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown') state.keys.down = true;
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') state.keys.left = true;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') state.keys.right = true;
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') state.keys.up = false;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown') state.keys.down = false;
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') state.keys.left = false;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') state.keys.right = false;
+      });
+
+      function renderChamberCards() {
+        chamberGrid.innerHTML = '';
+        CHAMBERS.forEach((ch) => {
+          const rec = saveData[ch.id];
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'chamber-btn' + (state.selectedChamber === ch.id ? ' active' : '');
+          b.innerHTML = `
+            <div class="chamber-num">${ch.num}</div>
+            <div class="chamber-title">${ch.title}</div>
+            <div class="chamber-desc">${ch.desc}</div>
+            <div class="chamber-meta">${rec ? `Best: ${rec.score} · ${rec.rank.split(' ')[0]}` : 'Not played yet'}</div>
+          `;
+          b.addEventListener('click', () => {
+            state.selectedChamber = ch.id;
+            renderChamberCards();
+          });
+          chamberGrid.appendChild(b);
+        });
+      }
+
+      // Title -> How to Play -> Start Game flow
+      btnEnter.addEventListener('click', () => openHowTo(false, false));
+      btnEndless.addEventListener('click', () => openHowTo(false, true));
+
+      btnStartPlay.addEventListener('click', () => {
+        if (state.mode === 'paused_howto') {
+          overlayHowto.classList.add('hidden');
+          state.mode = 'playing';
+        } else {
+          startChamber(state.pendingEndless ? 0 : state.selectedChamber, state.pendingEndless);
+        }
+      });
+
+      btnHowtoBack.addEventListener('click', () => {
+        state.mode = 'title';
+        overlayHowto.classList.add('hidden');
+        overlayWin.classList.add('hidden');
+        overlayFail.classList.add('hidden');
+        overlayTitle.classList.remove('hidden');
+        renderChamberCards();
+      });
+
+      // Top-right How to Play button during gameplay
+      btnHowto.addEventListener('click', () => {
+        if (state.mode === 'playing') {
+          openHowTo(true, state.endless);
+        } else if (state.mode === 'paused_howto') {
+          overlayHowto.classList.add('hidden');
+          state.mode = 'playing';
+        } else {
+          openHowTo(false, false);
+        }
+      });
+
+      btnParry.addEventListener('click', () => triggerParry());
+      btnReset.addEventListener('click', () => {
+        if (state.mode === 'playing' || state.mode === 'paused_howto') {
+          startChamber(state.chamberIdx, state.endless);
+        }
+      });
+      btnMenu.addEventListener('click', () => {
+        state.mode = 'title';
+        overlayHowto.classList.add('hidden');
+        overlayWin.classList.add('hidden');
+        overlayFail.classList.add('hidden');
+        overlayTitle.classList.remove('hidden');
+        renderChamberCards();
+      });
+      btnSound.addEventListener('click', () => {
+        audio.muted = !audio.muted;
+        btnSound.textContent = audio.muted ? 'Audio: Off' : 'Audio: On';
+      });
+      btnNext.addEventListener('click', () => {
+        if (state.chamberIdx < CHAMBERS.length - 1) {
+          state.selectedChamber = state.chamberIdx + 1;
+          openHowTo(false, false);
+        } else {
+          openHowTo(false, true);
+        }
+      });
+      btnReplay.addEventListener('click', () => startChamber(state.chamberIdx, state.endless));
+      btnWinMenu.addEventListener('click', () => {
+        state.mode = 'title';
+        overlayWin.classList.add('hidden');
+        overlayTitle.classList.remove('hidden');
+        renderChamberCards();
+      });
+      btnFailRetry.addEventListener('click', () => startChamber(state.chamberIdx, state.endless));
+      btnFailMenu.addEventListener('click', () => {
+        state.mode = 'title';
+        overlayFail.classList.add('hidden');
+        overlayTitle.classList.remove('hidden');
+        renderChamberCards();
+      });
+
+      // ============================================================
+      // 11. MAIN LOOP
+      // ============================================================
+      let rafId = null;
+      let lastTs = 0;
+
+      function loop(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.035, Math.max(0.001, (ts - lastTs) / 1000));
+        lastTs = ts;
+        update(dt);
+        draw();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('resize', resize);
+      window.onload = () => {
+        resize();
+        buildFractures(0);
+        initDust();
+        renderChamberCards();
+        updateHud();
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
